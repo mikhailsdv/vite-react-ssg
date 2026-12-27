@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import type { RouteRecord } from 'vite-react-ssg'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -38,7 +39,7 @@ export const routes: RouteRecord[] = [
   },
 ]
 
-async function defaultToComponent(routePromise: Promise<RouteRecord & { default: any }>) {
+async function defaultToComponent<T extends { default: ComponentType }>(routePromise: Promise<T>) {
   const routeModule = await routePromise
 
   return { ...routeModule, Component: routeModule.default }

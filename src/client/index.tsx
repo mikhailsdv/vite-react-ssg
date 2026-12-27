@@ -13,6 +13,7 @@ import {
 } from 'react-router-dom'
 import { hydrate, render } from '../pollfill/react-helper'
 import { documentReady } from '../utils/document-ready'
+import { loadLazyRoute } from '../utils/lazy-route'
 import { joinUrlSegments, stripBase, withLeadingSlash } from '../utils/path'
 import { convertRoutesToDataRoutes } from '../utils/remix-router'
 import { deserializeState } from '../utils/state'
@@ -40,8 +41,6 @@ export function ViteReactSSG(
   const isClient = typeof window !== 'undefined'
 
   const BASE_URL = routerOptions.basename ?? '/'
-  const { v7_startTransition = true, ...routerFeature }
-    = routerOptions.future ?? {}
 
   async function createRoot(client = false, routePath?: string) {
     const createRouter = routerOptions.customCreateRouter ?? createBrowserRouter
@@ -51,7 +50,7 @@ export function ViteReactSSG(
             routerOptions.routes,
             transformStaticLoaderRoute,
           ),
-          { basename: BASE_URL, future: routerFeature },
+          { basename: BASE_URL, future: routerOptions.future },
         )
       : undefined
 
@@ -123,7 +122,7 @@ export function ViteReactSSG(
       if (lazeMatches && lazeMatches?.length > 0) {
         await Promise.all(
           lazeMatches.map(async m => {
-            const routeModule = await m.route.lazy!()
+            const routeModule = await loadLazyRoute(m.route.lazy!)
             Object.assign(m.route, { ...routeModule, lazy: undefined })
           }),
         )
@@ -135,7 +134,7 @@ export function ViteReactSSG(
       const { router } = context
       const app = (
         <HelmetProvider>
-          <RouterProvider router={router!} future={{ v7_startTransition }} />
+          <RouterProvider router={router!} />
         </HelmetProvider>
       )
       const isSSR
