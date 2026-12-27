@@ -6,7 +6,6 @@ import type { FilledContext } from 'react-helmet-async'
 import type { Connect } from 'vite'
 import type { IRouterAdapter, RenderResult } from './interface'
 import type { ViteReactSSGContext } from '~/client/tanstack'
-import { JSDOM } from 'jsdom'
 import { HelmetProvider } from 'react-helmet-async'
 import { fromNodeRequest, json, toNodeRequest } from '~/pollfill/node-adapter'
 import { removeLeadingSlash, withTrailingSlash } from '~/utils/path'
@@ -51,6 +50,7 @@ export class TanstackAdapter implements IRouterAdapter<ViteReactSSGContext> {
       app = styleCollector.collect(app)
 
     const appHTML = await renderStaticApp(app)
+    const { JSDOM } = await import('jsdom')
     const jsdom = new JSDOM(appHTML)
     const headElements = jsdom.window.document.querySelector(`#${META_CONTAINER_ID}`)
 
