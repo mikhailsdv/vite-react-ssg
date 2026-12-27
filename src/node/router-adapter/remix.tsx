@@ -6,6 +6,7 @@ import type { IRouterAdapter } from './interface'
 import type { ViteReactSSGContext } from '~/types'
 import { HelmetProvider } from 'react-helmet-async'
 import { fromNodeRequest, stripDataParam, toNodeRequest } from '~/pollfill/node-adapter'
+import { loadLazyRoute } from '~/utils/lazy-route'
 import { removeLeadingSlash, withTrailingSlash } from '~/utils/path'
 import { convertRoutesToDataRoutes } from '~/utils/remix-router'
 import { renderStaticApp } from '../serverRenderer'
@@ -79,8 +80,8 @@ export class RemixAdapter implements IRouterAdapter<ViteReactSSGContext> {
       return
     }
     let loader = match.route.loader
-    if (!loader && typeof match.route.lazy === 'function') {
-      loader = await match.route.lazy().then(m => m.loader)
+    if (!loader && match.route.lazy) {
+      loader = (await loadLazyRoute(match.route.lazy)).loader
     }
     if (!loader) {
       res.statusCode = 200
@@ -90,6 +91,7 @@ export class RemixAdapter implements IRouterAdapter<ViteReactSSGContext> {
     const response = await callRouteLoader({
       loader: loader as LoaderFunction,
       params: match.params,
+      pattern: getRoutePattern(matches.slice(0, matches.indexOf(match) + 1)),
       request,
       routeId,
     })
@@ -101,16 +103,21 @@ export async function callRouteLoader({
   // loadContext,
   loader,
   params,
+  pattern,
   request,
   routeId,
 }: {
   request: Request
   loader: LoaderFunction
   params: LoaderFunctionArgs['params']
+  pattern: string
   routeId: string
 }) {
+  const loaderRequest = stripDataParam(stripIndexParam(request))
   const result = await loader({
-    request: stripDataParam(stripIndexParam(request)),
+    request: loaderRequest,
+    url: new URL(loaderRequest.url),
+    pattern,
     params,
     context: {},
   })
@@ -123,6 +130,14 @@ export async function callRouteLoader({
   }
 
   return isResponse(result) ? result : Response.json(result)
+}
+
+function getRoutePattern(matches: { route: { path?: string } }[]) {
+  return matches
+    .map(match => match.route.path)
+    .filter(Boolean)
+    .join('/')
+    .replace(/\/{2,}/g, '/')
 }
 
 function isResponse(value: any): value is Response {

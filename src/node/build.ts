@@ -8,7 +8,6 @@ import type {
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, parse } from 'node:path'
 import fs from 'fs-extra'
-import { JSDOM } from 'jsdom'
 import { blue, cyan, dim, gray, green, red, yellow } from 'kolorist'
 import PQueue from 'p-queue'
 import {
@@ -340,21 +339,20 @@ export async function build(
 
         await triggerOnSSRAppRendered?.(path, appHTML, appCtx)
 
-        const renderedHTML = await renderHTML({
+        const html = await renderHTML({
           rootContainerId,
           appHTML,
-          indexHTML: transformedIndexHTML,
+          indexHTML: renderPreloadLinks(
+            transformedIndexHTML,
+            metaAttributes,
+            assets,
+          ),
           metaAttributes,
           bodyAttributes,
           htmlAttributes,
           initialState: null,
         })
 
-        const jsdom = new JSDOM(renderedHTML)
-
-        renderPreloadLinks(jsdom.window.document, assets)
-
-        const html = jsdom.serialize()
         let transformed = (await onPageRendered?.(path, html, appCtx)) || html
         transformed = transformed.replace(
           SCRIPT_COMMENT_PLACEHOLDER,

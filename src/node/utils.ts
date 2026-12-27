@@ -3,6 +3,7 @@ import type { RouteRecord } from '../types'
 import { join } from 'node:path'
 import { blue, gray, yellow } from 'kolorist'
 import { version } from '../../package.json'
+import { loadLazyRoute } from '../utils/lazy-route'
 
 export function buildLog(text: string, count?: number) {
   // eslint-disable-next-line no-console
@@ -24,7 +25,7 @@ export async function routesToPaths(routes?: Readonly<RouteRecord[]>) {
     prefix = prefix.replace(/\/$/g, '')
     for (let route of routes) {
       if (route.lazy) {
-        const lazyData = await route.lazy()
+        const lazyData = await loadLazyRoute(route.lazy)
         if (lazyData) {
           route = {
             ...route,

@@ -36,7 +36,9 @@ export async function collectAssets({
   matches?.forEach(item => {
     let lazyStr = ''
     if (item.route.lazy) {
-      lazyStr += item.route.lazy.toString()
+      lazyStr += typeof item.route.lazy === 'function'
+        ? item.route.lazy.toString()
+        : Object.values(item.route.lazy).join('\n')
     }
     // @ts-expect-error lazy
     if (typeof item.route.Component?._payload?._result === 'function') {

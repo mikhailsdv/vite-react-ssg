@@ -1,6 +1,6 @@
 import type { Options as BeastiesOptions } from 'beasties'
 import type { ReactElement, ReactNode } from 'react'
-import type { FutureConfig as CompFutureConfig, createBrowserRouter, IndexRouteObject, NonIndexRouteObject } from 'react-router-dom'
+import type { createBrowserRouter, IndexRouteObject, NonIndexRouteObject } from 'react-router-dom'
 
 type Router = ReturnType<typeof createBrowserRouter>
 export interface CrittersOptions {
@@ -211,12 +211,16 @@ export interface RouterFutureConfig {
   v7_partialHydration?: boolean
   v7_relativeSplatPath?: boolean
   v7_skipActionErrorRevalidation?: boolean
+  /**
+   * @deprecated Has no effect since React Router v7
+   */
+  v7_startTransition?: boolean
 }
 
 export interface RouterOptions {
   routes: RouteRecord[]
   basename?: string
-  future?: Partial<RouterFutureConfig & CompFutureConfig>
+  future?: RouterFutureConfig
   customCreateRouter?: typeof createBrowserRouter
 }
 

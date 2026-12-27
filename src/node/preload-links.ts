@@ -7,20 +7,50 @@ const FONT_TYPES: Record<string, string> = {
 const FONT_PRIORITY = Object.keys(FONT_TYPES)
 const FONT_RE = /^(.+?)(?:-[\w-]{8})?\.(woff2|woff|ttf|otf)$/
 
-export function renderPreloadLinks(document: Document, assets: Set<string>) {
-  const seen = new Set()
+const IMAGE_RE = /\.(?:png|jpg|jpeg|webp|gif|ico|svg)$/
 
-  if (assets) {
-    const preferredFonts = getPreferredFonts(assets)
-    assets.forEach(file => {
-      if (FONT_RE.test(file) && !preferredFonts.has(file))
-        return
-      if (!seen.has(file)) {
-        seen.add(file)
-        renderPreloadLink(document, file)
-      }
-    })
+// Links are inserted as strings: parsing every page into a DOM and serializing
+// it back used to take most of the rendering time.
+export function renderPreloadLinks(
+  indexHTML: string,
+  metaAttributes: string[],
+  assets: Set<string>,
+): string {
+  const template = maskScriptsAndComments(indexHTML)
+  const headEnd = template.search(/<\/head\s*>|<body[\s>]/i)
+  if (headEnd === -1)
+    return indexHTML
+
+  const seen = getLinkHrefs(
+    template.slice(0, headEnd) + maskScriptsAndComments(metaAttributes.join('')),
+  )
+  const preferredFonts = getPreferredFonts(assets)
+  let links = ''
+  assets.forEach(file => {
+    if (seen.has(file) || (FONT_RE.test(file) && !preferredFonts.has(file)))
+      return
+    seen.add(file)
+    links += renderPreloadLink(file)
+  })
+  return indexHTML.slice(0, headEnd) + links + indexHTML.slice(headEnd)
+}
+
+// Keeps the length, so indexes in the result match the source
+function maskScriptsAndComments(html: string) {
+  return html.replace(
+    /<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script\s*>/gi,
+    match => ' '.repeat(match.length),
+  )
+}
+
+function getLinkHrefs(html: string) {
+  const hrefs = new Set<string>()
+  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+    const match = tag.match(/\shref=(?:"([^"]*)"|'([^']*)')/i)
+    if (match)
+      hrefs.add((match[1] ?? match[2]).replace(/&amp;/g, '&'))
   }
+  return hrefs
 }
 
 // A font is usually emitted in several formats (woff2, woff, ttf) as fallbacks.
@@ -40,55 +70,16 @@ function getPreferredFonts(assets: Set<string>) {
   return new Set(best.values())
 }
 
-function renderPreloadLink(document: Document, file: string) {
-  if (file.endsWith('.js')) {
-    appendLink(document, {
-      rel: 'modulepreload',
-      crossOrigin: '',
-      href: file,
-    })
-  }
-  else if (file.endsWith('.css')) {
-    appendLink(document, {
-      rel: 'stylesheet',
-      href: file,
-      crossOrigin: '',
-    })
-  }
-  else if (FONT_RE.test(file)) {
-    appendLink(document, {
-      rel: 'preload',
-      as: 'font',
-      type: FONT_TYPES[file.match(FONT_RE)![2]],
-      href: file,
-      crossOrigin: '',
-    })
-  }
-  else if (file.endsWith('.png') || file.endsWith('.jpg') || file.endsWith('.jpeg') || file.endsWith('.webp') || file.endsWith('.gif') || file.endsWith('.ico') || file.endsWith('.svg')) {
-    appendLink(document, {
-      rel: 'preload',
-      as: 'image',
-      href: file,
-      crossOrigin: '',
-    })
-  }
-}
-
-function createLink(document: Document) {
-  return document.createElement('link')
-}
-
-function setAttrs(el: Element, attrs: Record<string, any>) {
-  const keys = Object.keys(attrs)
-  for (const key of keys)
-    el.setAttribute(key, attrs[key])
-}
-
-function appendLink(document: Document, attrs: Record<string, any>) {
-  const exits = document.head.querySelector(`link[href='${attrs.href}']`)
-  if (exits)
-    return
-  const link = createLink(document)
-  setAttrs(link, attrs)
-  document.head.appendChild(link)
+function renderPreloadLink(file: string) {
+  const href = file.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+  if (file.endsWith('.js'))
+    return `<link rel="modulepreload" crossorigin="" href="${href}">`
+  if (file.endsWith('.css'))
+    return `<link rel="stylesheet" href="${href}" crossorigin="">`
+  const font = file.match(FONT_RE)
+  if (font)
+    return `<link rel="preload" as="font" type="${FONT_TYPES[font[2]]}" href="${href}" crossorigin="">`
+  if (IMAGE_RE.test(file))
+    return `<link rel="preload" as="image" href="${href}" crossorigin="">`
+  return ''
 }
